@@ -1,0 +1,22 @@
+$kind: http-example
+name: '200 Ready'
+request:
+  method: GET
+  url: '{{baseUrl}}/ready'
+response:
+  statusCode: 200
+  statusText: 'OK'
+  headers:
+    - key: Content-Type
+      value: application/json; charset=utf-8
+    - key: X-Request-Id
+      value: 3f2b8c1e-8a4d-4c55-9b1f-2d7f6a0e9c11
+  body:
+    type: json
+    content: |-
+      {
+        "status": "ready",
+        "checks": { "database": "ok" },
+        "timestamp": "2026-12-03T10:00:00.000Z"
+      }
+order: 1000

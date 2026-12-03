@@ -1,0 +1,37 @@
+$kind: http-request
+name: '[PLANNED] Verify OTP'
+method: POST
+url: '{{baseUrl}}/api/v1/payments/{{paymentId}}/otp/verify'
+order: 1000
+headers:
+  - key: Content-Type
+    value: 'application/json'
+body:
+  type: json
+  content: |-
+    {
+      "otp": "{{otp}}"
+    }
+scripts:
+  - type: beforeRequest
+    language: text/javascript
+    code: |-
+      // The simulator will accept a fixed OTP in non-production mode (planned: 123456).
+      // Override with an "otp" column in a data file to test invalid OTPs.
+      if (!pm.iterationData.get('otp')) {
+        pm.variables.set('otp', '123456');
+      }
+      if (!pm.environment.get('paymentId')) {
+        console.warn('paymentId is empty – run "Initiate Payment" first.');
+      }
+  - type: afterResponse
+    language: text/javascript
+    code: |-
+      // [PLANNED] endpoint: the server currently returns 404 NOT_FOUND.
+      // Once implemented, these assertions start running automatically.
+      if (pm.response.code === 404) {
+        pm.test.skip('[PLANNED] endpoint not implemented yet', () => {});
+      } else {
+        pm.test('status is 200', () => pm.response.to.have.status(200));
+        pm.test('payment moves to PROCESSING', () => pm.expect(pm.response.json().status).to.eql('PROCESSING'));
+      }

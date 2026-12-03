@@ -1,0 +1,23 @@
+$kind: http-request
+name: '[PLANNED] Get Payment Status'
+method: GET
+url: '{{baseUrl}}/api/v1/payments/{{paymentId}}'
+order: 1000
+scripts:
+  - type: afterResponse
+    language: text/javascript
+    code: |-
+      // [PLANNED] endpoint: the server currently returns 404 NOT_FOUND.
+      // Once implemented, these assertions start running automatically.
+      if (pm.response.code === 404) {
+        pm.test.skip('[PLANNED] endpoint not implemented yet', () => {});
+      } else {
+        pm.test('status is 200', () => pm.response.to.have.status(200));
+        const payment = pm.response.json();
+        pm.test('status is a known payment state', () => {
+          pm.expect(payment.status).to.be.oneOf(['INITIATED', 'OTP_PENDING', 'PROCESSING', 'COMPLETED', 'FAILED', 'REVERSED']);
+        });
+        if (payment.status === 'FAILED') {
+          pm.test('failed payments explain why', () => pm.expect(payment.failureCode).to.be.a('string'));
+        }
+      }

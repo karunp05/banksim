@@ -1,0 +1,40 @@
+# Local development/demo stack for BankSim.
+#   docker compose up --build
+#   curl http://localhost:3000/health
+#
+# Requires a .env file (copy .env.example). In Docker, DATABASE_URL is forced to the
+# named volume so data survives container rebuilds.
+services:
+  api:
+    build:
+      context: .
+      target: runtime
+    image: banksim:local
+    container_name: banksim-api
+    env_file:
+      - .env
+    environment:
+      NODE_ENV: ${NODE_ENV:-development}
+      DATABASE_URL: file:/app/data/banksim.db
+      PORT: 3000
+      HOST: 0.0.0.0
+    ports:
+      - '${PORT:-3000}:3000'
+    volumes:
+      - banksim-data:/app/data
+    healthcheck:
+      test:
+        [
+          'CMD',
+          'node',
+          '-e',
+          "fetch('http://127.0.0.1:3000/ready').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))",
+        ]
+      interval: 30s
+      timeout: 5s
+      start_period: 20s
+      retries: 3
+    restart: unless-stopped
+
+volumes:
+  banksim-data:

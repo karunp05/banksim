@@ -1,0 +1,47 @@
+name: BankSim - Local Development
+values:
+  - key: baseUrl
+    value: 'http://localhost:3000'
+    enabled: true
+    type: default
+    description: Local BankSim server started with npm run dev
+  - key: clientId
+    value: 'aurora-demo-client'
+    enabled: true
+    type: default
+    description: Demo API client created by npm run db:seed
+  - key: clientSecret
+    value: ''
+    enabled: true
+    type: secret
+    description: Set as CURRENT value only (printed by npm run db:seed or SEED_CLIENT_SECRET). Never commit.
+  - key: accessToken
+    value: ''
+    enabled: true
+    type: secret
+    description: Set automatically by 2. Authentication / Get Access Token
+  - key: accountId
+    value: ''
+    enabled: true
+    type: default
+    description: Set automatically by 4. Accounts / List Accounts
+  - key: beneficiaryId
+    value: ''
+    enabled: true
+    type: default
+    description: Set automatically by 5. Beneficiaries / Create Beneficiary
+  - key: paymentId
+    value: ''
+    enabled: true
+    type: default
+    description: Set automatically by 6. Payment Initiation / Initiate Payment
+  - key: batchId
+    value: ''
+    enabled: true
+    type: default
+    description: Set automatically by 9. Bulk Payments / Submit Bulk Payment
+  - key: callbackUrl
+    value: 'http://localhost:4000/banksim-callbacks'
+    enabled: true
+    type: default
+    description: Where simulated callbacks are delivered (any local receiver or capture URL)

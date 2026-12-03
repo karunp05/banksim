@@ -1,0 +1,38 @@
+$kind: http-request
+name: '[PLANNED] Get Statement'
+method: GET
+url: '{{baseUrl}}/api/v1/transactions?accountId={{accountId}}&fromDate={{fromDate}}&toDate={{toDate}}'
+order: 1000
+queryParams:
+  - key: accountId
+    value: '{{accountId}}'
+  - key: fromDate
+    value: '{{fromDate}}'
+  - key: toDate
+    value: '{{toDate}}'
+scripts:
+  - type: beforeRequest
+    language: text/javascript
+    code: |-
+      // Pre-request: compute a rolling 30-day statement window (YYYY-MM-DD).
+      const toDate = new Date();
+      const fromDate = new Date(toDate.getTime() - 30 * 24 * 60 * 60 * 1000);
+      pm.variables.set('fromDate', fromDate.toISOString().slice(0, 10));
+      pm.variables.set('toDate', toDate.toISOString().slice(0, 10));
+  - type: afterResponse
+    language: text/javascript
+    code: |-
+      // [PLANNED] endpoint: the server currently returns 404 NOT_FOUND.
+      // Once implemented, these assertions start running automatically.
+      if (pm.response.code === 404) {
+        pm.test.skip('[PLANNED] endpoint not implemented yet', () => {});
+      } else {
+        pm.test('status is 200', () => pm.response.to.have.status(200));
+        const { data } = pm.response.json();
+        pm.test('transactions are within the requested window', () => {
+          data.forEach((t) => {
+            pm.expect(t.valueDate >= pm.variables.get('fromDate')).to.be.true;
+            pm.expect(t.valueDate <= pm.variables.get('toDate')).to.be.true;
+          });
+        });
+      }

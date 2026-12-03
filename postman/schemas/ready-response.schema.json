@@ -1,0 +1,17 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://banksim.example/schemas/ready-response.schema.json",
+  "title": "ReadyResponse",
+  "type": "object",
+  "required": ["status", "checks", "timestamp"],
+  "properties": {
+    "status": { "enum": ["ready", "not_ready"] },
+    "checks": {
+      "type": "object",
+      "required": ["database"],
+      "properties": { "database": { "enum": ["ok", "error"] } }
+    },
+    "timestamp": { "type": "string", "format": "date-time" }
+  },
+  "additionalProperties": false
+}

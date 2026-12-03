@@ -1,0 +1,32 @@
+$kind: http-request
+name: '[PLANNED] Create Beneficiary'
+method: POST
+url: '{{baseUrl}}/api/v1/beneficiaries'
+order: 1000
+headers:
+  - key: Content-Type
+    value: 'application/json'
+body:
+  type: json
+  content: |-
+    {
+      "accountId": "{{accountId}}",
+      "name": "Fictional Supplies Co",
+      "accountNumber": "200000000001",
+      "routingCode": "MRDN0000001",
+      "nickname": "Supplier"
+    }
+scripts:
+  - type: afterResponse
+    language: text/javascript
+    code: |-
+      // [PLANNED] endpoint: the server currently returns 404 NOT_FOUND.
+      // Once implemented, these assertions start running automatically.
+      if (pm.response.code === 404) {
+        pm.test.skip('[PLANNED] endpoint not implemented yet', () => {});
+      } else {
+        pm.test('status is 201', () => pm.response.to.have.status(201));
+        const beneficiary = pm.response.json();
+        pm.test('starts in PENDING_ACTIVATION', () => pm.expect(beneficiary.status).to.eql('PENDING_ACTIVATION'));
+        pm.environment.set('beneficiaryId', beneficiary.id);
+      }

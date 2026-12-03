@@ -1,0 +1,152 @@
+// BankSim database schema – FOUNDATION ONLY.
+// This schema will evolve as each module is implemented. See docs/DATABASE_DESIGN.md.
+//
+// Conventions:
+// - Primary keys are UUID strings.
+// - Money is stored as BigInt minor units (e.g. paise/cents) – never floats.
+// - Currency is an ISO 4217 code.
+// - SQLite has no native enums: status/type columns are strings whose allowed
+//   values are documented here and enforced by Zod schemas in the owning module.
+
+generator client {
+  provider            = "prisma-client"
+  output              = "../src/generated/prisma"
+  moduleFormat        = "esm"
+  importFileExtension = "js"
+}
+
+datasource db {
+  provider = "sqlite"
+}
+
+/// A fictional bank simulated by BankSim.
+model Bank {
+  id              String   @id @default(uuid())
+  /// Short unique code, e.g. "AURB".
+  code            String   @unique
+  name            String
+  /// Fictional routing/branch code prefix used to build routing codes.
+  routingPrefix   String   @unique
+  countryCode     String
+  defaultCurrency String
+  /// ACTIVE | SUSPENDED
+  status          String   @default("ACTIVE")
+  /// JSON document holding simulator behaviour (latency, failure rates). Planned.
+  simulatorConfig String   @default("{}")
+  createdAt       DateTime @default(now())
+  updatedAt       DateTime @updatedAt
+
+  apiClients ApiClient[]
+  accounts   Account[]
+}
+
+/// An API consumer that authenticates with client credentials.
+model ApiClient {
+  id               String   @id @default(uuid())
+  clientId         String   @unique
+  /// scrypt hash of the client secret – the plain secret is never stored.
+  clientSecretHash String
+  name             String
+  /// Space-separated OAuth-style scopes, e.g. "accounts:read payments:write".
+  scopes           String   @default("")
+  /// ACTIVE | DISABLED
+  status           String   @default("ACTIVE")
+  bankId           String
+  createdAt        DateTime @default(now())
+  updatedAt        DateTime @updatedAt
+
+  bank Bank @relation(fields: [bankId], references: [id])
+
+  @@index([bankId])
+}
+
+/// A customer account held at a simulated bank.
+model Account {
+  id                    String   @id @default(uuid())
+  bankId                String
+  accountNumber         String   @unique
+  accountName           String
+  /// SAVINGS | CURRENT
+  accountType           String
+  currency              String
+  balanceMinor          BigInt   @default(0)
+  availableBalanceMinor BigInt   @default(0)
+  /// ACTIVE | DORMANT | FROZEN | CLOSED
+  status                String   @default("ACTIVE")
+  createdAt             DateTime @default(now())
+  updatedAt             DateTime @updatedAt
+
+  bank          Bank          @relation(fields: [bankId], references: [id])
+  beneficiaries Beneficiary[]
+  payments      Payment[]
+  transactions  Transaction[]
+
+  @@index([bankId])
+}
+
+/// A payee registered against a debit account.
+model Beneficiary {
+  id            String   @id @default(uuid())
+  accountId     String
+  name          String
+  accountNumber String
+  routingCode   String
+  nickname      String?
+  /// PENDING_ACTIVATION | ACTIVE | INACTIVE
+  status        String   @default("PENDING_ACTIVATION")
+  createdAt     DateTime @default(now())
+  updatedAt     DateTime @updatedAt
+
+  account  Account   @relation(fields: [accountId], references: [id])
+  payments Payment[]
+
+  @@unique([accountId, accountNumber, routingCode])
+}
+
+/// An individual payment instruction.
+model Payment {
+  id              String    @id @default(uuid())
+  /// Client-supplied reference; unique so retries can be detected.
+  clientReference String    @unique
+  debitAccountId  String
+  beneficiaryId   String
+  amountMinor     BigInt
+  currency        String
+  /// INSTANT | STANDARD | HIGH_VALUE
+  mode            String
+  /// INITIATED | OTP_PENDING | PROCESSING | COMPLETED | FAILED | REVERSED
+  status          String    @default("INITIATED")
+  failureCode     String?
+  failureReason   String?
+  remarks         String?
+  createdAt       DateTime  @default(now())
+  updatedAt       DateTime  @updatedAt
+  completedAt     DateTime?
+
+  debitAccount Account       @relation(fields: [debitAccountId], references: [id])
+  beneficiary  Beneficiary   @relation(fields: [beneficiaryId], references: [id])
+  transactions Transaction[]
+
+  @@index([debitAccountId, createdAt])
+  @@index([status])
+}
+
+/// A ledger entry used to build account statements.
+model Transaction {
+  id                String   @id @default(uuid())
+  accountId         String
+  paymentId         String?
+  /// DEBIT | CREDIT
+  type              String
+  amountMinor       BigInt
+  currency          String
+  balanceAfterMinor BigInt
+  description       String
+  valueDate         DateTime
+  createdAt         DateTime @default(now())
+
+  account Account  @relation(fields: [accountId], references: [id])
+  payment Payment? @relation(fields: [paymentId], references: [id])
+
+  @@index([accountId, valueDate])
+}

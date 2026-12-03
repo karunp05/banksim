@@ -1,0 +1,47 @@
+# Dependencies
+node_modules/
+
+# Build output
+dist/
+coverage/
+*.tsbuildinfo
+
+# Generated Prisma client (regenerate with: npm run db:generate)
+src/generated/
+
+# Environment and secrets – never commit
+.env
+.env.*
+!.env.example
+*.pem
+*.key
+
+# SQLite databases
+data/*
+!data/.gitkeep
+*.db
+*.db-journal
+*.db-wal
+*.db-shm
+
+# Generated v2.1 JSON export (regenerate with: npm run postman:export)
+postman/export/
+
+# Postman local-only state (secrets/session data)
+postman/**/*.local.yaml
+.postman/local/
+
+# Logs
+logs/
+*.log
+npm-debug.log*
+
+# OS / editor
+.DS_Store
+Thumbs.db
+.idea/
+.vscode/*
+!.vscode/extensions.json
+
+# Claude Code local settings
+.claude/settings.local.json

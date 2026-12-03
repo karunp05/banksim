@@ -1,0 +1,5 @@
+$kind: collection
+name: '12. Callback Simulation'
+description: |-
+  PLANNED. Register a callback URL and inspect simulated webhook deliveries.
+order: 12000

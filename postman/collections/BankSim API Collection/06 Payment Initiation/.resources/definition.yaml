@@ -1,0 +1,5 @@
+$kind: collection
+name: '6. Payment Initiation'
+description: |-
+  PLANNED. Initiates a payment using accountId and beneficiaryId; stores paymentId.
+order: 6000

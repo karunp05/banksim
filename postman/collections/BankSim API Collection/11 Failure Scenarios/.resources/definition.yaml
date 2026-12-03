@@ -1,0 +1,5 @@
+$kind: collection
+name: '11. Failure Scenarios'
+description: |-
+  PLANNED. Switch the simulator into failure modes (insufficient funds, timeouts, 503s) and back.
+order: 11000

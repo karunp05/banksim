@@ -1,0 +1,28 @@
+$kind: http-request
+name: '[PLANNED] Activate Insufficient Funds Scenario'
+method: PUT
+url: '{{baseUrl}}/api/v1/simulator/scenarios/active'
+order: 2000
+headers:
+  - key: Content-Type
+    value: 'application/json'
+body:
+  type: json
+  content: |-
+    {
+      "code": "INSUFFICIENT_FUNDS",
+      "bankCode": "AURB",
+      "probability": 1
+    }
+scripts:
+  - type: afterResponse
+    language: text/javascript
+    code: |-
+      // [PLANNED] endpoint: the server currently returns 404 NOT_FOUND.
+      // Once implemented, these assertions start running automatically.
+      if (pm.response.code === 404) {
+        pm.test.skip('[PLANNED] endpoint not implemented yet', () => {});
+      } else {
+        pm.test('status is 200', () => pm.response.to.have.status(200));
+        pm.test('scenario is active', () => pm.expect(pm.response.json().active).to.be.true);
+      }

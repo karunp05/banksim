@@ -1,0 +1,983 @@
+openapi: 3.1.0
+info:
+  title: BankSim – Banking API Simulator
+  version: 0.1.0
+  summary: Fictional banking REST API for learning and API testing.
+  description: |
+    BankSim simulates common banking operations against **fictional** banks and data.
+    It is an educational/testing project and is not affiliated with any real bank.
+
+    ## Implemented vs planned operations
+    - **Implemented** operations have no `x-status` extension and are tagged by area (e.g. `Health`).
+    - **Planned** operations are tagged `Planned`, carry `x-status: planned`, and their summary starts
+      with `[PLANNED]`. The server currently returns `404 NOT_FOUND` for them. Their shapes are a draft
+      contract and may change before implementation (changes require approval – see CLAUDE.md).
+
+    ## Conventions
+    - All responses are JSON. Errors use the `ErrorResponse` envelope.
+    - Every response carries `X-Request-Id`. Send your own (`[A-Za-z0-9._:-]{1,128}`) to correlate logs.
+    - Monetary amounts are decimal **strings** with an ISO 4217 currency (`{"value": "1500.00", "currency": "INR"}`).
+    - Timestamps are ISO 8601 UTC strings.
+  license:
+    name: UNLICENSED
+    identifier: UNLICENSED
+  contact:
+    name: BankSim maintainers
+servers:
+  - url: http://localhost:3000
+    description: Local development
+  - url: https://staging.banksim.example
+    description: Staging (placeholder – not yet deployed)
+security:
+  - bearerAuth: []
+tags:
+  - name: Health
+    description: Liveness and readiness probes (implemented).
+  - name: Meta
+    description: API metadata (implemented).
+  - name: Planned
+    description: Operations designed but not yet implemented. Server returns 404.
+  - name: Authentication
+    description: Client-credentials access tokens (JWT).
+  - name: Bank Profiles
+    description: Fictional bank profiles.
+  - name: Accounts
+    description: Account details and balances.
+  - name: Beneficiaries
+    description: Payee registration and management.
+  - name: Payments
+    description: Payment initiation, OTP verification and status tracking.
+  - name: Bulk Payments
+    description: Batch payment submission and item status.
+  - name: Transactions
+    description: Transaction history and statements.
+  - name: Simulator
+    description: Configurable failure scenarios.
+  - name: Callbacks
+    description: Webhook subscriptions and simulated deliveries.
+
+paths:
+  # ---------------------------------------------------------------- implemented
+  /health:
+    get:
+      operationId: getHealth
+      summary: Liveness probe
+      description: Returns 200 while the process is running. Does not check dependencies.
+      tags: [Health]
+      security: []
+      responses:
+        '200':
+          description: Service is alive.
+          headers:
+            X-Request-Id: { $ref: '#/components/headers/XRequestId' }
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/HealthResponse' }
+              example:
+                status: ok
+                service: banksim
+                version: 0.1.0
+                uptimeSeconds: 42
+                timestamp: '2026-12-03T10:00:00.000Z'
+        '500': { $ref: '#/components/responses/InternalError' }
+  /ready:
+    get:
+      operationId: getReadiness
+      summary: Readiness probe
+      description: Returns 200 when dependencies (the SQLite database) are reachable, otherwise 503.
+      tags: [Health]
+      security: []
+      responses:
+        '200':
+          description: Service is ready to receive traffic.
+          headers:
+            X-Request-Id: { $ref: '#/components/headers/XRequestId' }
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ReadyResponse' }
+              example:
+                status: ready
+                checks: { database: ok }
+                timestamp: '2026-12-03T10:00:00.000Z'
+        '503':
+          description: A dependency is unavailable.
+          headers:
+            X-Request-Id: { $ref: '#/components/headers/XRequestId' }
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ReadyResponse' }
+              example:
+                status: not_ready
+                checks: { database: error }
+                timestamp: '2026-12-03T10:00:00.000Z'
+  /api/v1:
+    get:
+      operationId: getApiInfo
+      summary: API v1 metadata and module status
+      tags: [Meta]
+      security: []
+      responses:
+        '200':
+          description: API metadata, including which modules are planned or implemented.
+          headers:
+            X-Request-Id: { $ref: '#/components/headers/XRequestId' }
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ApiInfoResponse' }
+        '500': { $ref: '#/components/responses/InternalError' }
+
+  # ---------------------------------------------------------------- planned
+  /api/v1/auth/token:
+    post:
+      operationId: createAccessToken
+      summary: Issue an access token (client credentials)
+      description: |
+        Exchanges API client credentials for a signed JWT (HS256) access token.
+
+        - Omit `scope` to receive every scope granted to the client, or request a subset.
+        - Unknown client, wrong secret and disabled client all return the same `401`.
+        - Requesting a scope the client was not granted returns `403`.
+        - Send the token as `Authorization: Bearer <accessToken>` until it expires.
+      tags: [Authentication]
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/TokenRequest' }
+            example:
+              clientId: aurora-demo-client
+              clientSecret: '<your client secret>'
+              scope: accounts:read payments:write
+      responses:
+        '200':
+          description: Access token issued.
+          headers:
+            Cache-Control:
+              description: Always `no-store` – tokens must not be cached.
+              schema: { type: string, const: no-store }
+            X-Request-Id: { $ref: '#/components/headers/XRequestId' }
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/TokenResponse' }
+              example:
+                accessToken: eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.example.signature
+                tokenType: Bearer
+                expiresIn: 900
+                scope: accounts:read payments:write
+        '400': { $ref: '#/components/responses/ValidationError' }
+        '401':
+          description: Invalid client credentials (unknown client, wrong secret or disabled client).
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ErrorResponse' }
+              example:
+                error:
+                  code: UNAUTHORIZED
+                  message: Invalid client credentials
+                  traceId: 3f2b8c1e-8a4d-4c55-9b1f-2d7f6a0e9c11
+        '403':
+          description: A requested scope is not granted to this client.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ErrorResponse' }
+              example:
+                error:
+                  code: FORBIDDEN
+                  message: 'Scope not granted to this client: beneficiaries:write'
+                  traceId: 3f2b8c1e-8a4d-4c55-9b1f-2d7f6a0e9c11
+
+  /api/v1/banks:
+    get:
+      operationId: listBanks
+      summary: '[PLANNED] List simulated banks'
+      tags: [Planned, Bank Profiles]
+      x-status: planned
+      responses:
+        '200':
+          description: Bank profiles.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [data]
+                properties:
+                  data:
+                    type: array
+                    items: { $ref: '#/components/schemas/Bank' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+  /api/v1/banks/{bankCode}:
+    get:
+      operationId: getBank
+      summary: '[PLANNED] Get a bank profile'
+      tags: [Planned, Bank Profiles]
+      x-status: planned
+      parameters:
+        - name: bankCode
+          in: path
+          required: true
+          schema: { type: string, pattern: '^[A-Z]{4}$' }
+          example: AURB
+      responses:
+        '200':
+          description: Bank profile.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Bank' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '404': { $ref: '#/components/responses/NotFound' }
+
+  /api/v1/accounts:
+    get:
+      operationId: listAccounts
+      summary: '[PLANNED] List accounts visible to the client'
+      tags: [Planned, Accounts]
+      x-status: planned
+      responses:
+        '200':
+          description: Accounts.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [data]
+                properties:
+                  data:
+                    type: array
+                    items: { $ref: '#/components/schemas/Account' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+  /api/v1/accounts/{accountId}:
+    get:
+      operationId: getAccount
+      summary: '[PLANNED] Get account details'
+      tags: [Planned, Accounts]
+      x-status: planned
+      parameters:
+        - $ref: '#/components/parameters/AccountId'
+      responses:
+        '200':
+          description: Account.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Account' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '404': { $ref: '#/components/responses/NotFound' }
+  /api/v1/accounts/{accountId}/balance:
+    get:
+      operationId: getAccountBalance
+      summary: '[PLANNED] Get ledger and available balance'
+      tags: [Planned, Accounts]
+      x-status: planned
+      parameters:
+        - $ref: '#/components/parameters/AccountId'
+      responses:
+        '200':
+          description: Balance.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Balance' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '404': { $ref: '#/components/responses/NotFound' }
+
+  /api/v1/beneficiaries:
+    get:
+      operationId: listBeneficiaries
+      summary: '[PLANNED] List beneficiaries for an account'
+      tags: [Planned, Beneficiaries]
+      x-status: planned
+      parameters:
+        - name: accountId
+          in: query
+          required: true
+          schema: { type: string, format: uuid }
+      responses:
+        '200':
+          description: Beneficiaries.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [data]
+                properties:
+                  data:
+                    type: array
+                    items: { $ref: '#/components/schemas/Beneficiary' }
+        '400': { $ref: '#/components/responses/ValidationError' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+    post:
+      operationId: createBeneficiary
+      summary: '[PLANNED] Register a beneficiary'
+      tags: [Planned, Beneficiaries]
+      x-status: planned
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/CreateBeneficiaryRequest' }
+      responses:
+        '201':
+          description: Beneficiary created (status PENDING_ACTIVATION).
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Beneficiary' }
+        '400': { $ref: '#/components/responses/ValidationError' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '409': { $ref: '#/components/responses/Conflict' }
+  /api/v1/beneficiaries/{beneficiaryId}:
+    parameters:
+      - name: beneficiaryId
+        in: path
+        required: true
+        schema: { type: string, format: uuid }
+    get:
+      operationId: getBeneficiary
+      summary: '[PLANNED] Get a beneficiary'
+      tags: [Planned, Beneficiaries]
+      x-status: planned
+      responses:
+        '200':
+          description: Beneficiary.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Beneficiary' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '404': { $ref: '#/components/responses/NotFound' }
+    delete:
+      operationId: deactivateBeneficiary
+      summary: '[PLANNED] Deactivate a beneficiary'
+      tags: [Planned, Beneficiaries]
+      x-status: planned
+      responses:
+        '204':
+          description: Beneficiary deactivated.
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '404': { $ref: '#/components/responses/NotFound' }
+
+  /api/v1/payments:
+    post:
+      operationId: initiatePayment
+      summary: '[PLANNED] Initiate a payment'
+      description: Creates a payment in `OTP_PENDING`. The OTP must be verified to authorise it.
+      tags: [Planned, Payments]
+      x-status: planned
+      parameters:
+        - name: Idempotency-Key
+          in: header
+          required: false
+          schema: { type: string, maxLength: 64 }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/InitiatePaymentRequest' }
+      responses:
+        '202':
+          description: Payment accepted; OTP required.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Payment' }
+        '400': { $ref: '#/components/responses/ValidationError' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '409': { $ref: '#/components/responses/Conflict' }
+  /api/v1/payments/{paymentId}:
+    get:
+      operationId: getPayment
+      summary: '[PLANNED] Get payment details and status'
+      tags: [Planned, Payments]
+      x-status: planned
+      parameters:
+        - $ref: '#/components/parameters/PaymentId'
+      responses:
+        '200':
+          description: Payment.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Payment' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '404': { $ref: '#/components/responses/NotFound' }
+  /api/v1/payments/{paymentId}/otp/verify:
+    post:
+      operationId: verifyPaymentOtp
+      summary: '[PLANNED] Verify the payment OTP'
+      tags: [Planned, Payments]
+      x-status: planned
+      parameters:
+        - $ref: '#/components/parameters/PaymentId'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/VerifyOtpRequest' }
+      responses:
+        '200':
+          description: OTP accepted; payment moves to PROCESSING.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Payment' }
+        '400': { $ref: '#/components/responses/ValidationError' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '404': { $ref: '#/components/responses/NotFound' }
+  /api/v1/payments/{paymentId}/otp/resend:
+    post:
+      operationId: resendPaymentOtp
+      summary: '[PLANNED] Resend the payment OTP'
+      tags: [Planned, Payments]
+      x-status: planned
+      parameters:
+        - $ref: '#/components/parameters/PaymentId'
+      responses:
+        '202':
+          description: OTP re-sent (simulated).
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '404': { $ref: '#/components/responses/NotFound' }
+
+  /api/v1/bulk-payments:
+    post:
+      operationId: submitBulkPayment
+      summary: '[PLANNED] Submit a bulk payment batch'
+      tags: [Planned, Bulk Payments]
+      x-status: planned
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/BulkPaymentRequest' }
+      responses:
+        '202':
+          description: Batch accepted for asynchronous processing.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/BulkPaymentBatch' }
+        '400': { $ref: '#/components/responses/ValidationError' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+  /api/v1/bulk-payments/{batchId}:
+    get:
+      operationId: getBulkPayment
+      summary: '[PLANNED] Get batch status and summary'
+      tags: [Planned, Bulk Payments]
+      x-status: planned
+      parameters:
+        - $ref: '#/components/parameters/BatchId'
+      responses:
+        '200':
+          description: Batch.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/BulkPaymentBatch' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '404': { $ref: '#/components/responses/NotFound' }
+  /api/v1/bulk-payments/{batchId}/items:
+    get:
+      operationId: listBulkPaymentItems
+      summary: '[PLANNED] List batch items'
+      tags: [Planned, Bulk Payments]
+      x-status: planned
+      parameters:
+        - $ref: '#/components/parameters/BatchId'
+      responses:
+        '200':
+          description: Items with individual payment statuses.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [data]
+                properties:
+                  data:
+                    type: array
+                    items: { $ref: '#/components/schemas/Payment' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '404': { $ref: '#/components/responses/NotFound' }
+
+  /api/v1/transactions:
+    get:
+      operationId: getStatement
+      summary: '[PLANNED] Account statement for a date range'
+      tags: [Planned, Transactions]
+      x-status: planned
+      parameters:
+        - name: accountId
+          in: query
+          required: true
+          schema: { type: string, format: uuid }
+        - name: fromDate
+          in: query
+          required: true
+          schema: { type: string, format: date }
+        - name: toDate
+          in: query
+          required: true
+          schema: { type: string, format: date }
+        - name: page
+          in: query
+          schema: { type: integer, minimum: 1, default: 1 }
+        - name: pageSize
+          in: query
+          schema: { type: integer, minimum: 1, maximum: 200, default: 50 }
+      responses:
+        '200':
+          description: Statement page.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Statement' }
+        '400': { $ref: '#/components/responses/ValidationError' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+  /api/v1/transactions/{transactionId}:
+    get:
+      operationId: getTransaction
+      summary: '[PLANNED] Get a transaction'
+      tags: [Planned, Transactions]
+      x-status: planned
+      parameters:
+        - name: transactionId
+          in: path
+          required: true
+          schema: { type: string, format: uuid }
+      responses:
+        '200':
+          description: Transaction.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Transaction' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '404': { $ref: '#/components/responses/NotFound' }
+
+  /api/v1/simulator/scenarios:
+    get:
+      operationId: listFailureScenarios
+      summary: '[PLANNED] List failure scenarios'
+      tags: [Planned, Simulator]
+      x-status: planned
+      responses:
+        '200':
+          description: Available scenarios.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [data]
+                properties:
+                  data:
+                    type: array
+                    items: { $ref: '#/components/schemas/FailureScenario' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+  /api/v1/simulator/scenarios/active:
+    put:
+      operationId: activateFailureScenario
+      summary: '[PLANNED] Activate a failure scenario'
+      tags: [Planned, Simulator]
+      x-status: planned
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/ActivateScenarioRequest' }
+      responses:
+        '200':
+          description: Scenario active.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/FailureScenario' }
+        '400': { $ref: '#/components/responses/ValidationError' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+    delete:
+      operationId: resetFailureScenario
+      summary: '[PLANNED] Reset to normal behaviour'
+      tags: [Planned, Simulator]
+      x-status: planned
+      responses:
+        '204':
+          description: Scenario cleared.
+        '401': { $ref: '#/components/responses/Unauthorized' }
+
+  /api/v1/callbacks/subscriptions:
+    post:
+      operationId: createCallbackSubscription
+      summary: '[PLANNED] Register a callback URL'
+      tags: [Planned, Callbacks]
+      x-status: planned
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/CallbackSubscriptionRequest' }
+      responses:
+        '201':
+          description: Subscription created.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/CallbackSubscription' }
+        '400': { $ref: '#/components/responses/ValidationError' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+  /api/v1/callbacks/deliveries:
+    get:
+      operationId: listCallbackDeliveries
+      summary: '[PLANNED] List callback delivery attempts'
+      tags: [Planned, Callbacks]
+      x-status: planned
+      responses:
+        '200':
+          description: Delivery attempts.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [data]
+                properties:
+                  data:
+                    type: array
+                    items: { $ref: '#/components/schemas/CallbackDelivery' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+  /api/v1/callbacks/test:
+    post:
+      operationId: sendTestCallback
+      summary: '[PLANNED] Send a test callback event'
+      tags: [Planned, Callbacks]
+      x-status: planned
+      responses:
+        '202':
+          description: Test event queued.
+        '401': { $ref: '#/components/responses/Unauthorized' }
+
+components:
+  securitySchemes:
+    bearerAuth:
+      type: http
+      scheme: bearer
+      bearerFormat: JWT
+      description: |
+        Access token from `POST /api/v1/auth/token`. HS256 JWT with claims `sub` (clientId),
+        `bankId`, `scope` (space-separated), `iss: banksim`, `aud: banksim-api`, `jti`, `iat`, `exp`.
+        Missing/invalid/expired tokens → 401 with `WWW-Authenticate: Bearer`; missing scope → 403.
+
+  headers:
+    XRequestId:
+      description: Correlation ID. Echoes the request's `X-Request-Id` if safe, otherwise a generated UUID.
+      schema: { type: string }
+
+  parameters:
+    AccountId:
+      name: accountId
+      in: path
+      required: true
+      schema: { type: string, format: uuid }
+    PaymentId:
+      name: paymentId
+      in: path
+      required: true
+      schema: { type: string, format: uuid }
+    BatchId:
+      name: batchId
+      in: path
+      required: true
+      schema: { type: string, format: uuid }
+
+  responses:
+    ValidationError:
+      description: Request validation failed.
+      content:
+        application/json:
+          schema: { $ref: '#/components/schemas/ErrorResponse' }
+          example:
+            error:
+              code: VALIDATION_ERROR
+              message: Request validation failed
+              details:
+                - { location: body, path: amount.value, message: Required }
+              traceId: 3f2b8c1e-8a4d-4c55-9b1f-2d7f6a0e9c11
+    Unauthorized:
+      description: Missing or invalid access token.
+      content:
+        application/json:
+          schema: { $ref: '#/components/schemas/ErrorResponse' }
+    NotFound:
+      description: Resource or route not found.
+      content:
+        application/json:
+          schema: { $ref: '#/components/schemas/ErrorResponse' }
+    Conflict:
+      description: Request conflicts with current state (duplicate reference, etc.).
+      content:
+        application/json:
+          schema: { $ref: '#/components/schemas/ErrorResponse' }
+    InternalError:
+      description: Unexpected server error. Details are never exposed.
+      content:
+        application/json:
+          schema: { $ref: '#/components/schemas/ErrorResponse' }
+
+  schemas:
+    ErrorResponse:
+      type: object
+      required: [error]
+      properties:
+        error:
+          type: object
+          required: [code, message, traceId]
+          properties:
+            code:
+              type: string
+              enum:
+                - VALIDATION_ERROR
+                - INVALID_JSON
+                - PAYLOAD_TOO_LARGE
+                - UNAUTHORIZED
+                - FORBIDDEN
+                - NOT_FOUND
+                - CONFLICT
+                - SERVICE_UNAVAILABLE
+                - INTERNAL_ERROR
+            message: { type: string }
+            details:
+              description: Optional structured details (e.g. validation issues).
+            traceId: { type: string }
+    HealthResponse:
+      type: object
+      required: [status, service, version, uptimeSeconds, timestamp]
+      properties:
+        status: { type: string, const: ok }
+        service: { type: string }
+        version: { type: string }
+        uptimeSeconds: { type: integer, minimum: 0 }
+        timestamp: { type: string, format: date-time }
+    ReadyResponse:
+      type: object
+      required: [status, checks, timestamp]
+      properties:
+        status: { type: string, enum: [ready, not_ready] }
+        checks:
+          type: object
+          required: [database]
+          properties:
+            database: { type: string, enum: [ok, error] }
+        timestamp: { type: string, format: date-time }
+    ApiInfoResponse:
+      type: object
+      required: [name, apiVersion, version, modules]
+      properties:
+        name: { type: string }
+        apiVersion: { type: string, const: v1 }
+        version: { type: string }
+        modules:
+          type: array
+          items:
+            type: object
+            required: [name, basePath, status, description]
+            properties:
+              name: { type: string }
+              basePath: { type: string }
+              status: { type: string, enum: [planned, implemented] }
+              description: { type: string }
+    Money:
+      type: object
+      required: [value, currency]
+      properties:
+        value: { type: string, pattern: '^\d+(\.\d{1,2})?$', examples: ['1500.00'] }
+        currency: { type: string, pattern: '^[A-Z]{3}$', examples: [INR] }
+    TokenRequest:
+      type: object
+      required: [clientId, clientSecret]
+      properties:
+        clientId: { type: string, minLength: 1, maxLength: 100 }
+        clientSecret: { type: string, minLength: 1, maxLength: 200, writeOnly: true }
+        scope:
+          type: string
+          maxLength: 500
+          pattern: '^[a-z][a-z_-]*:[a-z][a-z_-]*( [a-z][a-z_-]*:[a-z][a-z_-]*)*$'
+          description: Space-separated scopes. Omit to receive every scope granted to the client.
+          examples: ['accounts:read payments:write']
+    TokenResponse:
+      type: object
+      required: [accessToken, tokenType, expiresIn, scope]
+      properties:
+        accessToken: { type: string }
+        tokenType: { type: string, const: Bearer }
+        expiresIn: { type: integer, description: Seconds until expiry (from JWT_EXPIRES_IN). }
+        scope: { type: string, description: Scopes actually granted in this token. }
+    Bank:
+      type: object
+      required: [code, name, routingPrefix, countryCode, defaultCurrency, status]
+      properties:
+        code: { type: string, examples: [AURB] }
+        name: { type: string, examples: [Aurora Federal Bank] }
+        routingPrefix: { type: string }
+        countryCode: { type: string }
+        defaultCurrency: { type: string }
+        status: { type: string, enum: [ACTIVE, SUSPENDED] }
+    Account:
+      type: object
+      required: [id, bankCode, accountNumber, accountName, accountType, currency, status]
+      properties:
+        id: { type: string, format: uuid }
+        bankCode: { type: string }
+        accountNumber: { type: string }
+        accountName: { type: string }
+        accountType: { type: string, enum: [SAVINGS, CURRENT] }
+        currency: { type: string }
+        status: { type: string, enum: [ACTIVE, DORMANT, FROZEN, CLOSED] }
+    Balance:
+      type: object
+      required: [accountId, ledgerBalance, availableBalance, asOf]
+      properties:
+        accountId: { type: string, format: uuid }
+        ledgerBalance: { $ref: '#/components/schemas/Money' }
+        availableBalance: { $ref: '#/components/schemas/Money' }
+        asOf: { type: string, format: date-time }
+    CreateBeneficiaryRequest:
+      type: object
+      required: [accountId, name, accountNumber, routingCode]
+      properties:
+        accountId: { type: string, format: uuid }
+        name: { type: string, minLength: 1, maxLength: 100 }
+        accountNumber: { type: string, pattern: '^\d{9,18}$' }
+        routingCode: { type: string }
+        nickname: { type: string, maxLength: 50 }
+    Beneficiary:
+      allOf:
+        - $ref: '#/components/schemas/CreateBeneficiaryRequest'
+        - type: object
+          required: [id, status, createdAt]
+          properties:
+            id: { type: string, format: uuid }
+            status: { type: string, enum: [PENDING_ACTIVATION, ACTIVE, INACTIVE] }
+            createdAt: { type: string, format: date-time }
+    InitiatePaymentRequest:
+      type: object
+      required: [clientReference, debitAccountId, beneficiaryId, amount, mode]
+      properties:
+        clientReference: { type: string, maxLength: 64 }
+        debitAccountId: { type: string, format: uuid }
+        beneficiaryId: { type: string, format: uuid }
+        amount: { $ref: '#/components/schemas/Money' }
+        mode: { type: string, enum: [INSTANT, STANDARD, HIGH_VALUE] }
+        remarks: { type: string, maxLength: 140 }
+    Payment:
+      type: object
+      required: [id, clientReference, status, amount, mode, createdAt]
+      properties:
+        id: { type: string, format: uuid }
+        clientReference: { type: string }
+        debitAccountId: { type: string, format: uuid }
+        beneficiaryId: { type: string, format: uuid }
+        amount: { $ref: '#/components/schemas/Money' }
+        mode: { type: string, enum: [INSTANT, STANDARD, HIGH_VALUE] }
+        status:
+          type: string
+          enum: [INITIATED, OTP_PENDING, PROCESSING, COMPLETED, FAILED, REVERSED]
+        failureCode: { type: [string, 'null'] }
+        failureReason: { type: [string, 'null'] }
+        createdAt: { type: string, format: date-time }
+        completedAt: { type: [string, 'null'], format: date-time }
+    VerifyOtpRequest:
+      type: object
+      required: [otp]
+      properties:
+        otp: { type: string, pattern: '^\d{6}$', writeOnly: true }
+    BulkPaymentRequest:
+      type: object
+      required: [batchReference, debitAccountId, items]
+      properties:
+        batchReference: { type: string, maxLength: 64 }
+        debitAccountId: { type: string, format: uuid }
+        items:
+          type: array
+          minItems: 1
+          maxItems: 500
+          items:
+            type: object
+            required: [clientReference, beneficiaryId, amount, mode]
+            properties:
+              clientReference: { type: string }
+              beneficiaryId: { type: string, format: uuid }
+              amount: { $ref: '#/components/schemas/Money' }
+              mode: { type: string, enum: [INSTANT, STANDARD, HIGH_VALUE] }
+    BulkPaymentBatch:
+      type: object
+      required: [id, batchReference, status, totals]
+      properties:
+        id: { type: string, format: uuid }
+        batchReference: { type: string }
+        status:
+          { type: string, enum: [ACCEPTED, PROCESSING, COMPLETED, PARTIALLY_COMPLETED, FAILED] }
+        totals:
+          type: object
+          properties:
+            items: { type: integer }
+            completed: { type: integer }
+            failed: { type: integer }
+    Transaction:
+      type: object
+      required: [id, accountId, type, amount, balanceAfter, description, valueDate]
+      properties:
+        id: { type: string, format: uuid }
+        accountId: { type: string, format: uuid }
+        paymentId: { type: [string, 'null'], format: uuid }
+        type: { type: string, enum: [DEBIT, CREDIT] }
+        amount: { $ref: '#/components/schemas/Money' }
+        balanceAfter: { $ref: '#/components/schemas/Money' }
+        description: { type: string }
+        valueDate: { type: string, format: date }
+    Statement:
+      type: object
+      required: [accountId, fromDate, toDate, data, page]
+      properties:
+        accountId: { type: string, format: uuid }
+        fromDate: { type: string, format: date }
+        toDate: { type: string, format: date }
+        openingBalance: { $ref: '#/components/schemas/Money' }
+        closingBalance: { $ref: '#/components/schemas/Money' }
+        data:
+          type: array
+          items: { $ref: '#/components/schemas/Transaction' }
+        page:
+          type: object
+          properties:
+            number: { type: integer }
+            size: { type: integer }
+            totalItems: { type: integer }
+    FailureScenario:
+      type: object
+      required: [code, description]
+      properties:
+        code:
+          type: string
+          examples:
+            [INSUFFICIENT_FUNDS, BANK_TIMEOUT, BANK_DOWN_503, OTP_ALWAYS_INVALID, SLOW_RESPONSE]
+        description: { type: string }
+        active: { type: boolean }
+    ActivateScenarioRequest:
+      type: object
+      required: [code]
+      properties:
+        code: { type: string }
+        bankCode: { type: string, description: Limit the scenario to one bank. }
+        probability: { type: number, minimum: 0, maximum: 1, default: 1 }
+    CallbackSubscriptionRequest:
+      type: object
+      required: [url, events]
+      properties:
+        url: { type: string, format: uri }
+        events:
+          type: array
+          items: { type: string, enum: [payment.completed, payment.failed, bulk_payment.completed] }
+    CallbackSubscription:
+      allOf:
+        - $ref: '#/components/schemas/CallbackSubscriptionRequest'
+        - type: object
+          required: [id, createdAt]
+          properties:
+            id: { type: string, format: uuid }
+            signingSecretHint:
+              { type: string, description: Last 4 chars of the HMAC signing secret. }
+            createdAt: { type: string, format: date-time }
+    CallbackDelivery:
+      type: object
+      required: [id, subscriptionId, event, status, attempt]
+      properties:
+        id: { type: string, format: uuid }
+        subscriptionId: { type: string, format: uuid }
+        event: { type: string }
+        status: { type: string, enum: [PENDING, DELIVERED, FAILED] }
+        attempt: { type: integer }
+        responseStatus: { type: [integer, 'null'] }
+        deliveredAt: { type: [string, 'null'], format: date-time }

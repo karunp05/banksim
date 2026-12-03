@@ -1,0 +1,5 @@
+$kind: collection
+name: '10. Transaction Statements'
+description: |-
+  PLANNED. Statement for accountId over a computed date range.
+order: 10000

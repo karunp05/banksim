@@ -1,0 +1,20 @@
+$kind: http-request
+name: '[PLANNED] List Accounts'
+method: GET
+url: '{{baseUrl}}/api/v1/accounts'
+order: 1000
+scripts:
+  - type: afterResponse
+    language: text/javascript
+    code: |-
+      // [PLANNED] endpoint: the server currently returns 404 NOT_FOUND.
+      // Once implemented, these assertions start running automatically.
+      if (pm.response.code === 404) {
+        pm.test.skip('[PLANNED] endpoint not implemented yet', () => {});
+      } else {
+        pm.test('status is 200', () => pm.response.to.have.status(200));
+        const accounts = pm.response.json().data;
+        pm.test('at least one account', () => pm.expect(accounts).to.be.an('array').that.is.not.empty);
+        // Request chaining: use the first account in later requests.
+        pm.environment.set('accountId', accounts[0].id);
+      }

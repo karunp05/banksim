@@ -1,0 +1,5 @@
+$kind: collection
+name: '9. Bulk Payments'
+description: |-
+  PLANNED. Batch submission; stores batchId. Pair with postman/test-data for data-driven runs.
+order: 9000

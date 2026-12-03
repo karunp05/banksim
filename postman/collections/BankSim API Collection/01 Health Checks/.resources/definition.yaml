@@ -1,0 +1,7 @@
+$kind: collection
+name: '1. Health Checks'
+description: |-
+  IMPLEMENTED. Liveness, readiness, API metadata and the standard error envelope. No authentication required.
+order: 1000
+auth:
+  type: noauth

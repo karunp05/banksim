@@ -1,0 +1,30 @@
+$kind: http-request
+method: GET
+url: '{{baseUrl}}/health'
+order: 1000
+scripts:
+  - type: afterResponse
+    language: text/javascript
+    code: |-
+      // Status code, body and JSON-schema assertions for the liveness probe.
+      pm.test('status is 200', () => pm.response.to.have.status(200));
+
+      const schema = {
+        type: 'object',
+        required: ['status', 'service', 'version', 'uptimeSeconds', 'timestamp'],
+        properties: {
+          status: { const: 'ok' },
+          service: { type: 'string' },
+          version: { type: 'string' },
+          uptimeSeconds: { type: 'integer', minimum: 0 },
+          timestamp: { type: 'string' },
+        },
+      };
+      pm.test('body matches HealthResponse schema', () => pm.response.to.have.jsonSchema(schema));
+
+      const body = pm.response.json();
+      pm.test('service is banksim', () => pm.expect(body.service).to.eql('banksim'));
+
+      // Variable extraction: keep the running server version for later requests/reports.
+      pm.collectionVariables.set('serverVersion', body.version);
+examples: './.resources/Get Health.resources/examples'

@@ -1,0 +1,21 @@
+$kind: http-request
+name: '[PLANNED] Get Account Balance'
+method: GET
+url: '{{baseUrl}}/api/v1/accounts/{{accountId}}/balance'
+order: 3000
+scripts:
+  - type: afterResponse
+    language: text/javascript
+    code: |-
+      // [PLANNED] endpoint: the server currently returns 404 NOT_FOUND.
+      // Once implemented, these assertions start running automatically.
+      if (pm.response.code === 404) {
+        pm.test.skip('[PLANNED] endpoint not implemented yet', () => {});
+      } else {
+        pm.test('status is 200', () => pm.response.to.have.status(200));
+        const { availableBalance } = pm.response.json();
+        pm.test('amount is a decimal string with currency', () => {
+          pm.expect(availableBalance.value).to.match(/^\d+(\.\d{1,2})?$/);
+          pm.expect(availableBalance.currency).to.match(/^[A-Z]{3}$/);
+        });
+      }

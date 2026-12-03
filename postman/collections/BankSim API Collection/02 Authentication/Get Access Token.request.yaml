@@ -1,0 +1,69 @@
+$kind: http-request
+method: POST
+url: '{{baseUrl}}/api/v1/auth/token'
+order: 1000
+headers:
+  - key: Content-Type
+    value: 'application/json'
+body:
+  type: json
+  content: |-
+    {
+      "clientId": "{{clientId}}",
+      "clientSecret": "{{clientSecret}}",
+      "scope": "accounts:read beneficiaries:write payments:write transactions:read"
+    }
+scripts:
+  - type: beforeRequest
+    language: text/javascript
+    code: |-
+      // Fail fast with a helpful message if credentials are missing.
+      // Put clientSecret in the environment's CURRENT value (or Postman Vault), never the initial value.
+      if (!pm.environment.get('clientId') || !pm.environment.get('clientSecret')) {
+        console.warn('clientId/clientSecret are empty – set them in your environment (current value only).');
+      }
+  - type: afterResponse
+    language: text/javascript
+    code: |-
+      // Without a secret (e.g. a CLI run without --env-var clientSecret=...) the
+      // server correctly answers 401, so the happy-path assertions are skipped.
+      if (!pm.environment.get('clientSecret')) {
+        pm.test.skip('clientSecret is not set in the environment – token tests skipped', () => {});
+      } else {
+        pm.test('status is 200', () => pm.response.to.have.status(200));
+
+        pm.test('body matches TokenResponse schema', () => {
+          pm.response.to.have.jsonSchema({
+            type: 'object',
+            required: ['accessToken', 'tokenType', 'expiresIn', 'scope'],
+            properties: {
+              accessToken: { type: 'string', minLength: 20 },
+              tokenType: { const: 'Bearer' },
+              expiresIn: { type: 'integer', minimum: 1 },
+              scope: { type: 'string' },
+            },
+          });
+        });
+
+        pm.test('token must not be cached (Cache-Control: no-store)', () => {
+          pm.expect(pm.response.headers.get('Cache-Control')).to.eql('no-store');
+        });
+
+        const body = pm.response.json();
+
+        pm.test('access token is a JWT for this client', () => {
+          const parts = body.accessToken.split('.');
+          pm.expect(parts).to.have.lengthOf(3);
+          // Decode the payload (base64url) – inspection only, the server verifies the signature.
+          const json = atob(parts[1].replace(/-/g, '+').replace(/_/g, '/'));
+          const claims = JSON.parse(json);
+          pm.expect(claims.sub).to.eql(pm.environment.get('clientId'));
+          pm.expect(claims.iss).to.eql('banksim');
+          pm.expect(claims.exp - claims.iat).to.eql(body.expiresIn);
+        });
+
+        // Request chaining: every later request inherits Bearer {{accessToken}} from the collection.
+        pm.environment.set('accessToken', body.accessToken);
+        pm.environment.set('accessTokenExpiresAt', String(Date.now() + body.expiresIn * 1000));
+      }
+examples: './.resources/Get Access Token.resources/examples'

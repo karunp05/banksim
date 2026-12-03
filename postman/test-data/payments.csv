@@ -1,0 +1,5 @@
+amount,otp,expectedStatus,scenario
+100.00,123456,PROCESSING,happy path small amount
+1500.00,123456,PROCESSING,happy path typical amount
+250000.00,123456,PROCESSING,high value
+1500.00,000000,OTP_PENDING,wrong OTP keeps payment pending

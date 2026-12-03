@@ -1,0 +1,6 @@
+[
+  { "amount": "100.00", "otp": "123456", "expectedStatus": "PROCESSING", "scenario": "happy path small amount" },
+  { "amount": "1500.00", "otp": "123456", "expectedStatus": "PROCESSING", "scenario": "happy path typical amount" },
+  { "amount": "250000.00", "otp": "123456", "expectedStatus": "PROCESSING", "scenario": "high value" },
+  { "amount": "1500.00", "otp": "000000", "expectedStatus": "OTP_PENDING", "scenario": "wrong OTP keeps payment pending" }
+]

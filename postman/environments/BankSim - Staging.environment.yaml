@@ -1,0 +1,43 @@
+name: BankSim - Staging
+values:
+  - key: baseUrl
+    value: 'https://staging.banksim.example'
+    enabled: true
+    type: default
+    description: Placeholder – replace when a staging deployment exists
+  - key: clientId
+    value: ''
+    enabled: true
+    type: default
+    description: Staging API client ID
+  - key: clientSecret
+    value: ''
+    enabled: true
+    type: secret
+    description: Use Postman Vault or a CURRENT value. Never commit.
+  - key: accessToken
+    value: ''
+    enabled: true
+    type: secret
+    description: Set automatically by 2. Authentication / Get Access Token
+  - key: accountId
+    value: ''
+    enabled: true
+    type: default
+  - key: beneficiaryId
+    value: ''
+    enabled: true
+    type: default
+  - key: paymentId
+    value: ''
+    enabled: true
+    type: default
+  - key: batchId
+    value: ''
+    enabled: true
+    type: default
+  - key: callbackUrl
+    value: ''
+    enabled: true
+    type: default
+    description: Public HTTPS URL that receives staging callbacks

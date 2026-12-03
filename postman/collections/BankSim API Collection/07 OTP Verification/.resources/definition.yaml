@@ -1,0 +1,5 @@
+$kind: collection
+name: '7. OTP Verification'
+description: |-
+  PLANNED. Authorises the payment stored in paymentId with a simulated OTP.
+order: 7000

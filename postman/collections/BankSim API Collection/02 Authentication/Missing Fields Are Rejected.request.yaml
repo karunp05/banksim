@@ -1,0 +1,26 @@
+$kind: http-request
+method: POST
+url: '{{baseUrl}}/api/v1/auth/token'
+order: 3000
+headers:
+  - key: Content-Type
+    value: 'application/json'
+body:
+  type: json
+  content: |-
+    {
+      "scope": "accounts:read"
+    }
+scripts:
+  - type: afterResponse
+    language: text/javascript
+    code: |-
+      // Negative test: Zod validation reports every missing field at once.
+      pm.test('status is 400', () => pm.response.to.have.status(400));
+
+      const error = pm.response.json().error;
+      pm.test('code is VALIDATION_ERROR', () => pm.expect(error.code).to.eql('VALIDATION_ERROR'));
+      pm.test('details list clientId and clientSecret', () => {
+        const paths = error.details.map((d) => d.path);
+        pm.expect(paths).to.include.members(['clientId', 'clientSecret']);
+      });

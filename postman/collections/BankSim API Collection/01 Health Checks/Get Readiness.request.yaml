@@ -1,0 +1,23 @@
+$kind: http-request
+method: GET
+url: '{{baseUrl}}/ready'
+order: 2000
+scripts:
+  - type: afterResponse
+    language: text/javascript
+    code: |-
+      pm.test('status is 200 (database reachable)', () => pm.response.to.have.status(200));
+
+      pm.test('body matches ReadyResponse schema', () => {
+        pm.response.to.have.jsonSchema({
+          type: 'object',
+          required: ['status', 'checks', 'timestamp'],
+          properties: {
+            status: { enum: ['ready', 'not_ready'] },
+            checks: { type: 'object', required: ['database'] },
+          },
+        });
+      });
+
+      pm.test('database check is ok', () => pm.expect(pm.response.json().checks.database).to.eql('ok'));
+examples: './.resources/Get Readiness.resources/examples'

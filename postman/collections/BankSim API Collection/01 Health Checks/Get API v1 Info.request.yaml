@@ -1,0 +1,20 @@
+$kind: http-request
+method: GET
+url: '{{baseUrl}}/api/v1'
+order: 3000
+scripts:
+  - type: afterResponse
+    language: text/javascript
+    code: |-
+      pm.test('status is 200', () => pm.response.to.have.status(200));
+
+      const body = pm.response.json();
+      pm.test('apiVersion is v1', () => pm.expect(body.apiVersion).to.eql('v1'));
+      pm.test('lists the nine feature modules', () => {
+        pm.expect(body.modules).to.be.an('array').with.lengthOf(9);
+        body.modules.forEach((m) => pm.expect(m.status).to.be.oneOf(['planned', 'implemented']));
+      });
+
+      // Visualise which modules are implemented (open the "Visualize" tab in the response pane).
+      const rows = body.modules.map((m) => '<tr><td>' + m.name + '</td><td>' + m.status + '</td><td>' + m.basePath + '</td></tr>').join('');
+      pm.visualizer.set('<table border="1" cellpadding="4"><tr><th>Module</th><th>Status</th><th>Base path</th></tr>' + rows + '</table>');

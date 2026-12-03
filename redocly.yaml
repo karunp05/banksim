@@ -1,0 +1,12 @@
+# Redocly CLI configuration for `npm run openapi:lint`
+extends:
+  - recommended
+rules:
+  # Planned operations intentionally omit some error responses until implemented.
+  operation-4xx-response: warn
+  # Contact email/url intentionally omitted (no personal data in the repo).
+  info-contact: off
+  # http://localhost:3000 is the intentional local development server.
+  no-server-example.com: off
+# Health/meta endpoints legitimately have no 4xx responses; those three
+# operations are listed in .redocly.lint-ignore.yaml.

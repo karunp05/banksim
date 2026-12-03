@@ -1,0 +1,5 @@
+$kind: collection
+name: '8. Payment Status'
+description: |-
+  PLANNED. Tracks the payment stored in paymentId.
+order: 8000

@@ -1,0 +1,44 @@
+$kind: http-example
+name: '202 OTP Pending'
+request:
+  method: POST
+  url: '{{baseUrl}}/api/v1/payments'
+  headers:
+    - key: Content-Type
+      value: application/json
+  body:
+    type: json
+    content: |-
+      {
+        "clientReference": "{{clientReference}}",
+        "debitAccountId": "{{accountId}}",
+        "beneficiaryId": "{{beneficiaryId}}",
+        "amount": { "value": "{{amount}}", "currency": "INR" },
+        "mode": "INSTANT",
+        "remarks": "BankSim Postman demo payment"
+      }
+response:
+  statusCode: 202
+  statusText: 'Accepted'
+  headers:
+    - key: Content-Type
+      value: application/json; charset=utf-8
+    - key: X-Request-Id
+      value: 3f2b8c1e-8a4d-4c55-9b1f-2d7f6a0e9c11
+  body:
+    type: json
+    content: |-
+      {
+        "id": "6b1d6f0e-2f7a-4f4e-9d4b-4c1d2a9e7f10",
+        "clientReference": "PM-1764756000000",
+        "debitAccountId": "0d8f1d7c-2b3a-4e5f-8a9b-1c2d3e4f5a6b",
+        "beneficiaryId": "9a8b7c6d-5e4f-4a3b-8c2d-1e0f9a8b7c6d",
+        "amount": { "value": "1500.00", "currency": "INR" },
+        "mode": "INSTANT",
+        "status": "OTP_PENDING",
+        "failureCode": null,
+        "failureReason": null,
+        "createdAt": "2026-12-03T10:00:00.000Z",
+        "completedAt": null
+      }
+order: 1000

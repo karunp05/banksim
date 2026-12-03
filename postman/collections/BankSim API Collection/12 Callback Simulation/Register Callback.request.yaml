@@ -1,0 +1,27 @@
+$kind: http-request
+name: '[PLANNED] Register Callback'
+method: POST
+url: '{{baseUrl}}/api/v1/callbacks/subscriptions'
+order: 1000
+headers:
+  - key: Content-Type
+    value: 'application/json'
+body:
+  type: json
+  content: |-
+    {
+      "url": "{{callbackUrl}}",
+      "events": ["payment.completed", "payment.failed"]
+    }
+scripts:
+  - type: afterResponse
+    language: text/javascript
+    code: |-
+      // [PLANNED] endpoint: the server currently returns 404 NOT_FOUND.
+      // Once implemented, these assertions start running automatically.
+      if (pm.response.code === 404) {
+        pm.test.skip('[PLANNED] endpoint not implemented yet', () => {});
+      } else {
+        pm.test('status is 201', () => pm.response.to.have.status(201));
+        pm.environment.set('callbackSubscriptionId', pm.response.json().id);
+      }

@@ -1,0 +1,5 @@
+$kind: collection
+name: '4. Accounts'
+description: |-
+  PLANNED. Account details and balances. "List Accounts" stores accountId.
+order: 4000

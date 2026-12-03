@@ -1,0 +1,5 @@
+$kind: collection
+name: '5. Beneficiaries'
+description: |-
+  PLANNED. Payee management. "Create Beneficiary" stores beneficiaryId.
+order: 5000

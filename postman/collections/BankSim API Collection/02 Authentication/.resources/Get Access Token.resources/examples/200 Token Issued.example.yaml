@@ -1,0 +1,34 @@
+$kind: http-example
+name: '200 Token Issued'
+request:
+  method: POST
+  url: '{{baseUrl}}/api/v1/auth/token'
+  headers:
+    - key: Content-Type
+      value: application/json
+  body:
+    type: json
+    content: |-
+      {
+        "clientId": "{{clientId}}",
+        "clientSecret": "{{clientSecret}}",
+        "scope": "accounts:read beneficiaries:write payments:write transactions:read"
+      }
+response:
+  statusCode: 200
+  statusText: 'OK'
+  headers:
+    - key: Content-Type
+      value: application/json; charset=utf-8
+    - key: X-Request-Id
+      value: 3f2b8c1e-8a4d-4c55-9b1f-2d7f6a0e9c11
+  body:
+    type: json
+    content: |-
+      {
+        "accessToken": "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.example.signature",
+        "tokenType": "Bearer",
+        "expiresIn": 900,
+        "scope": "accounts:read beneficiaries:write payments:write transactions:read"
+      }
+order: 1000

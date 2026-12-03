@@ -1,0 +1,35 @@
+$kind: http-request
+name: '[PLANNED] Submit Bulk Payment'
+method: POST
+url: '{{baseUrl}}/api/v1/bulk-payments'
+order: 1000
+headers:
+  - key: Content-Type
+    value: 'application/json'
+body:
+  type: json
+  content: |-
+    {
+      "batchReference": "{{batchReference}}",
+      "debitAccountId": "{{accountId}}",
+      "items": [
+        { "clientReference": "{{batchReference}}-1", "beneficiaryId": "{{beneficiaryId}}", "amount": { "value": "100.00", "currency": "INR" }, "mode": "STANDARD" },
+        { "clientReference": "{{batchReference}}-2", "beneficiaryId": "{{beneficiaryId}}", "amount": { "value": "250.50", "currency": "INR" }, "mode": "STANDARD" }
+      ]
+    }
+scripts:
+  - type: beforeRequest
+    language: text/javascript
+    code: |-
+      pm.variables.set('batchReference', 'BATCH-' + Date.now());
+  - type: afterResponse
+    language: text/javascript
+    code: |-
+      // [PLANNED] endpoint: the server currently returns 404 NOT_FOUND.
+      // Once implemented, these assertions start running automatically.
+      if (pm.response.code === 404) {
+        pm.test.skip('[PLANNED] endpoint not implemented yet', () => {});
+      } else {
+        pm.test('status is 202', () => pm.response.to.have.status(202));
+        pm.environment.set('batchId', pm.response.json().id);
+      }

@@ -1,0 +1,15 @@
+$kind: collection
+name: '2. Authentication'
+description: |-
+  IMPLEMENTED. Client-credentials token issuance (POST /api/v1/auth/token).
+
+  1. Set clientId and clientSecret (CURRENT value or Vault) in the environment.
+     The secret must match SEED_CLIENT_SECRET used by `npm run db:seed`.
+  2. "Get Access Token" stores accessToken; every later request sends it as
+     Authorization: Bearer {{accessToken}} (request chaining).
+  3. "Invalid Secret Is Rejected" (401) and "Missing Fields Are Rejected" (400) are negative tests.
+
+  Tokens expire after JWT_EXPIRES_IN (default 15 minutes) – re-run "Get Access Token" when they do.
+order: 2000
+auth:
+  type: noauth

@@ -1,0 +1,22 @@
+$kind: http-example
+name: '503 Not Ready'
+request:
+  method: GET
+  url: '{{baseUrl}}/ready'
+response:
+  statusCode: 503
+  statusText: 'Service Unavailable'
+  headers:
+    - key: Content-Type
+      value: application/json; charset=utf-8
+    - key: X-Request-Id
+      value: 3f2b8c1e-8a4d-4c55-9b1f-2d7f6a0e9c11
+  body:
+    type: json
+    content: |-
+      {
+        "status": "not_ready",
+        "checks": { "database": "error" },
+        "timestamp": "2026-12-03T10:00:00.000Z"
+      }
+order: 2000

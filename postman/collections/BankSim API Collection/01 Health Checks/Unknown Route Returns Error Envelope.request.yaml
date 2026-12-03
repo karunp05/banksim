@@ -1,0 +1,28 @@
+$kind: http-request
+method: GET
+url: '{{baseUrl}}/api/v1/this-route-does-not-exist'
+order: 4000
+scripts:
+  - type: afterResponse
+    language: text/javascript
+    code: |-
+      // Negative test: every error uses the same envelope and carries the trace ID.
+      pm.test('status is 404', () => pm.response.to.have.status(404));
+
+      pm.test('body matches ErrorResponse schema', () => {
+        pm.response.to.have.jsonSchema({
+          type: 'object',
+          required: ['error'],
+          properties: {
+            error: {
+              type: 'object',
+              required: ['code', 'message', 'traceId'],
+              properties: { code: { type: 'string' }, message: { type: 'string' }, traceId: { type: 'string' } },
+            },
+          },
+        });
+      });
+
+      const error = pm.response.json().error;
+      pm.test('code is NOT_FOUND', () => pm.expect(error.code).to.eql('NOT_FOUND'));
+      pm.test('traceId matches X-Request-Id', () => pm.expect(error.traceId).to.eql(pm.variables.get('traceId')));

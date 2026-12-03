@@ -1,0 +1,16 @@
+$kind: http-request
+name: '[PLANNED] Get Beneficiary'
+method: GET
+url: '{{baseUrl}}/api/v1/beneficiaries/{{beneficiaryId}}'
+order: 3000
+scripts:
+  - type: afterResponse
+    language: text/javascript
+    code: |-
+      // [PLANNED] endpoint: the server currently returns 404 NOT_FOUND.
+      // Once implemented, these assertions start running automatically.
+      if (pm.response.code === 404) {
+        pm.test.skip('[PLANNED] endpoint not implemented yet', () => {});
+      } else {
+        pm.test('status is 200', () => pm.response.to.have.status(200));
+      }

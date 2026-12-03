@@ -1,0 +1,45 @@
+$kind: http-request
+name: '[PLANNED] Initiate Payment'
+method: POST
+url: '{{baseUrl}}/api/v1/payments'
+order: 1000
+headers:
+  - key: Content-Type
+    value: 'application/json'
+  - key: Idempotency-Key
+    value: '{{clientReference}}'
+body:
+  type: json
+  content: |-
+    {
+      "clientReference": "{{clientReference}}",
+      "debitAccountId": "{{accountId}}",
+      "beneficiaryId": "{{beneficiaryId}}",
+      "amount": { "value": "{{amount}}", "currency": "INR" },
+      "mode": "INSTANT",
+      "remarks": "BankSim Postman demo payment"
+    }
+scripts:
+  - type: beforeRequest
+    language: text/javascript
+    code: |-
+      // Pre-request: generate a unique client reference (also used as the Idempotency-Key)
+      // and default the amount unless a data file (CSV/JSON) supplies one.
+      pm.variables.set('clientReference', 'PM-' + Date.now());
+      if (!pm.iterationData.get('amount')) {
+        pm.variables.set('amount', '1500.00');
+      }
+  - type: afterResponse
+    language: text/javascript
+    code: |-
+      // [PLANNED] endpoint: the server currently returns 404 NOT_FOUND.
+      // Once implemented, these assertions start running automatically.
+      if (pm.response.code === 404) {
+        pm.test.skip('[PLANNED] endpoint not implemented yet', () => {});
+      } else {
+        pm.test('status is 202', () => pm.response.to.have.status(202));
+        const payment = pm.response.json();
+        pm.test('payment awaits OTP', () => pm.expect(payment.status).to.eql('OTP_PENDING'));
+        pm.environment.set('paymentId', payment.id);
+      }
+examples: './.resources/Initiate Payment.resources/examples'

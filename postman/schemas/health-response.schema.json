@@ -1,0 +1,15 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://banksim.example/schemas/health-response.schema.json",
+  "title": "HealthResponse",
+  "type": "object",
+  "required": ["status", "service", "version", "uptimeSeconds", "timestamp"],
+  "properties": {
+    "status": { "const": "ok" },
+    "service": { "type": "string" },
+    "version": { "type": "string" },
+    "uptimeSeconds": { "type": "integer", "minimum": 0 },
+    "timestamp": { "type": "string", "format": "date-time" }
+  },
+  "additionalProperties": false
+}
